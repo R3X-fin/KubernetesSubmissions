@@ -4,13 +4,74 @@ metadata:
   name: my-server
 data:
   server.py: |
+    from functools import partial
     from http.server import SimpleHTTPRequestHandler, HTTPServer
 
     PORT = 8080
-    handler = SimpleHTTPRequestHandler
+    handler = partial(SimpleHTTPRequestHandler, directory="/scripts")
     httpd = HTTPServer(('0.0.0.0', PORT), handler)
-    print(f"Serving on http://0.0.0.0:{PORT}")
+    print(f"Serving on http://0.0.0:{PORT}")
     httpd.serve_forever()
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Simple HTML Application</title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                margin: 20px;
+            }
+            .container {
+                max-width: 400px;
+                margin: auto;
+            }
+            input[type="text"] {
+                width: calc(100% - 22px);
+                padding: 10px;
+                margin-bottom: 10px;
+            }
+            button {
+                padding: 10px 20px;
+                background-color: #007BFF;
+                color: white;
+                border: none;
+                cursor: pointer;
+            }
+            button:hover {
+                background-color: #0056b3;
+            }
+            #result {
+                margin-top: 20px;
+                padding: 10px;
+                border: 1px solid #ccc;
+                background-color: #f9f9f9;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>Simple HTML Application</h1>
+            <form id="inputForm">
+                <label for="textInput">Enter Text:</label>
+                <input type="text" id="textInput" name="textInput">
+                <button type="submit">Process Text</button>
+            </form>
+            <div id="result"></div>
+        </div>
+
+        <script>
+            document.getElementById('inputForm').addEventListener('submit', function(event) {
+                event.preventDefault();
+                const inputText = document.getElementById('textInput').value;
+                const resultDiv = document.getElementById('result');
+                resultDiv.textContent = 'Processed Text: ' + inputText.toUpperCase();
+            });
+        </script>
+    </body>
+    </html>
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -31,6 +92,7 @@ spec:
       containers:
       - name: python
         image: python:3.11-slim
+        workingDir: /scripts
         command: ["python", "-u", "/scripts/server.py"]
         ports:
         - containerPort: 8080
@@ -41,3 +103,17 @@ spec:
       - name: script-volume
         configMap:
           name: my-server
+apiVersion: v1
+kind: Service
+metadata:
+  name: python-service
+spec:
+  type: NodePort
+  selector:
+    app: python-worker
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080
+      nodePort: 30081
+
